@@ -163,7 +163,7 @@ describe('ReservarDialogo', () => {
     httpMock
       .expectOne(API)
       .flush(
-        { message: 'La cita debe reservarse con al menos 2 horas de antelación (RN-05).' },
+        { message: 'La cita debe reservarse con al menos 2 horas de antelación.' },
         { status: 422, statusText: 'Unprocessable Entity' },
       );
     await fixture.whenStable();
@@ -196,13 +196,13 @@ describe('ReservarDialogo', () => {
     httpMock
       .expectOne(API)
       .flush(
-        { message: 'Ya tienes 3 citas activas, el máximo permitido (RN-07).' },
+        { message: 'Ya tienes 3 citas activas, el máximo permitido.' },
         { status: 409, statusText: 'Conflict' },
       );
     await fixture.whenStable();
 
     expect(cerrar).toHaveBeenCalledWith({
-      recargar: 'Ya tienes 3 citas activas, el máximo permitido (RN-07).',
+      recargar: 'Ya tienes 3 citas activas, el máximo permitido.',
     });
   });
 

@@ -111,7 +111,7 @@ describe('CancelarDialogo', () => {
     componente.cancelarCita();
 
     httpMock.expectOne(`${API}/cita-1/cancelar`).flush(
-      { message: 'La cita CIT-000123 ya esta en estado CANCELADA y no puede cancelarse (RN-09).' },
+      { message: 'La cita CIT-000123 ya esta en estado CANCELADA y no puede cancelarse.' },
       { status: 409, statusText: 'Conflict' },
     );
 

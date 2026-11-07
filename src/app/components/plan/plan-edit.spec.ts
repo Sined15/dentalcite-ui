@@ -222,18 +222,18 @@ describe('PlanEdit', () => {
     expect(cerrar).toHaveBeenCalledWith(PLAN);
   });
 
-  it('RN-13: ante el 409 muestra el motivo y no cierra el dialogo', () => {
+  it('ante el 409 del plan activo duplicado muestra el motivo y no cierra el dialogo', () => {
     montar('ODONTOLOGO');
     componente.formulario.patchValue({ tratamientoId: 'tra-1', sesionesPrevistas: 6 });
 
     componente.guardar();
     httpMock.expectOne(API).flush(
-      { message: 'El paciente ya tiene un plan activo de Ortodoncia (RN-13).' },
+      { message: 'El paciente ya tiene un plan activo de Ortodoncia.' },
       { status: 409, statusText: 'Conflict' },
     );
 
     expect(cerrar).not.toHaveBeenCalled();
-    expect(componente.error()).toContain('RN-13');
+    expect(componente.error()).toContain('ya tiene un plan activo');
   });
 
   it('dice para quien es el plan', () => {

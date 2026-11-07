@@ -86,7 +86,7 @@ describe('PacienteEdit', () => {
     componente.enviar();
 
     httpMock.expectOne(PACIENTES).flush(
-      { message: 'Ya existe un paciente registrado con ese tipo y número de documento (RN-10).' },
+      { message: 'Ya existe un paciente registrado con ese tipo y número de documento.' },
       { status: 409, statusText: 'Conflict' },
     );
 

@@ -204,7 +204,7 @@ describe('PacienteFicha', () => {
     httpMock
       .expectOne(URL)
       .flush(
-        { message: 'No ha atendido a este paciente, así que no puede ver su ficha (RNF-06).' },
+        { message: 'No ha atendido a este paciente, así que no puede ver su ficha.' },
         { status: 403, statusText: 'Forbidden' },
       );
 
