@@ -1,6 +1,7 @@
 import { Component, inject, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
+import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatIconModule } from '@angular/material/icon';
 import { MatInputModule } from '@angular/material/input';
@@ -20,6 +21,7 @@ import { PacienteService } from '../../services/paciente.service';
     ReactiveFormsModule,
     RouterLink,
     MatButtonModule,
+    MatCheckboxModule,
     MatFormFieldModule,
     MatIconModule,
     MatInputModule,
@@ -47,6 +49,9 @@ import { PacienteService } from '../../services/paciente.service';
         <input matInput formControlName="q" type="search" />
         <mat-icon matSuffix aria-hidden="true">search</mat-icon>
       </mat-form-field>
+      @if (esAdministrador()) {
+        <mat-checkbox formControlName="incluirBajas" class="con-bajas">Incluir bajas</mat-checkbox>
+      }
     </form>
 
     @if (cargando()) {
@@ -88,6 +93,12 @@ import { PacienteService } from '../../services/paciente.service';
               <mat-icon aria-hidden="true">{{ fila.tieneCuenta ? 'check_circle' : 'person_off' }}</mat-icon>
               {{ fila.tieneCuenta ? 'Con cuenta' : 'Sin cuenta' }}
             </span>
+            @if (fila.dadoDeBaja) {
+              <span class="dc-estado dc-estado--error baja">
+                <mat-icon aria-hidden="true">block</mat-icon>
+                Dado de baja
+              </span>
+            }
           </td>
         </ng-container>
 
@@ -150,6 +161,13 @@ import { PacienteService } from '../../services/paciente.service';
     .sin-cuenta {
       color: var(--ink-muted);
     }
+    .baja {
+      margin-left: var(--space-2);
+    }
+    .con-bajas {
+      display: block;
+      margin-bottom: var(--space-3);
+    }
     .col-acciones {
       width: 10rem;
       text-align: right;
@@ -176,15 +194,23 @@ export class PacienteList {
   protected readonly cargando = signal(false);
   protected readonly error = signal<string | null>(null);
 
-  protected readonly formulario = this.fb.nonNullable.group({ q: [''] });
+  protected readonly formulario = this.fb.nonNullable.group({ q: [''], incluirBajas: [false] });
 
   protected puedeRegistrar(): boolean {
     const rol = this.auth.rol();
     return rol === 'RECEPCIONISTA' || rol === 'ADMINISTRADOR';
   }
 
+  protected esAdministrador(): boolean {
+    return this.auth.rol() === 'ADMINISTRADOR';
+  }
+
   constructor() {
     this.formulario.controls.q.valueChanges.pipe(debounceTime(300)).subscribe(() => {
+      this.indice.set(0);
+      this.cargar();
+    });
+    this.formulario.controls.incluirBajas.valueChanges.subscribe(() => {
       this.indice.set(0);
       this.cargar();
     });
@@ -205,7 +231,11 @@ export class PacienteList {
     this.cargando.set(true);
     this.error.set(null);
     this.servicio
-      .buscar(this.formulario.controls.q.value, { page: this.indice(), size: this.tamano() })
+      .buscar(
+        this.formulario.controls.q.value,
+        { page: this.indice(), size: this.tamano() },
+        this.formulario.controls.incluirBajas.value,
+      )
       .subscribe({
         next: (pagina) => {
           this.cargando.set(false);

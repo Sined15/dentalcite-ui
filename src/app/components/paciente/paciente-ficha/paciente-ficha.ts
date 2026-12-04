@@ -9,7 +9,7 @@ import { MatInputModule } from '@angular/material/input';
 import { MatDialog } from '@angular/material/dialog';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { MatSnackBar } from '@angular/material/snack-bar';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../../core/auth/auth.service';
 import { mensajeDeError } from '../../../core/http/api-error';
 import { CitaResumen, EstadoCita, PacienteDetalle, Plan } from '../../../models';
@@ -23,6 +23,8 @@ import {
   tonoDeEstadoCita,
 } from '../../../shared/estado-cita';
 import { miOdontologo } from '../../../shared/mi-odontologo';
+import { ConfirmarDatos, ConfirmarDialogo } from '../../../shared/confirmar-dialogo';
+import { BajaPacienteDatos, BajaPacienteDialogo } from '../baja-paciente-dialogo';
 import { CerrarSesionDatos, CerrarSesionDialogo } from '../../plan/cerrar-sesion-dialogo';
 import { PlanEdit, PlanEditDatos } from '../../plan/plan-edit';
 import { SuspenderPlanDialogo, SuspenderPlanDatos } from '../../plan/suspender-plan-dialogo';
@@ -66,7 +68,7 @@ import { SuspenderPlanDialogo, SuspenderPlanDatos } from '../../plan/suspender-p
             </span>
           </p>
         </div>
-        @if (puedeReservar()) {
+        @if (puedeReservar() && !p.dadoDeBaja) {
           <a mat-flat-button [routerLink]="['/disponibilidad']"
              [queryParams]="{ pacienteId: p.id }">
             <mat-icon>event_available</mat-icon>
@@ -75,11 +77,50 @@ import { SuspenderPlanDialogo, SuspenderPlanDatos } from '../../plan/suspender-p
         }
       </header>
 
+      @if (p.dadoDeBaja) {
+        <p class="dc-aviso dc-aviso--advertencia" role="status">
+          <mat-icon aria-hidden="true">block</mat-icon>
+          <span>
+            <strong>Paciente dado de baja</strong>
+            @if (p.dadoDeBajaEn) {
+              el {{ p.dadoDeBajaEn | date: 'd MMM y' }}
+            }
+            @if (p.motivoBaja) {
+              · {{ p.motivoBaja }}
+            }
+            <br />
+            La ficha se conserva, pero no admite cambios, reservas ni planes nuevos.
+          </span>
+        </p>
+      }
+
+      @if (esAdministrador()) {
+        <div class="acciones-baja">
+          @if (p.dadoDeBaja) {
+            <button mat-stroked-button type="button" (click)="reactivar(p)">
+              <mat-icon aria-hidden="true">person_add</mat-icon>
+              Reactivar
+            </button>
+          } @else {
+            <button mat-stroked-button type="button" (click)="darDeBaja(p)">
+              <mat-icon aria-hidden="true">person_off</mat-icon>
+              Dar de baja
+            </button>
+          }
+          @if (p.eliminable) {
+            <button mat-button type="button" class="peligro" (click)="eliminar(p)">
+              <mat-icon aria-hidden="true">delete_forever</mat-icon>
+              Eliminar definitivamente
+            </button>
+          }
+        </div>
+      }
+
       <div class="columnas">
         <mat-card class="tarjeta">
           <mat-card-header><mat-card-title>Datos y alergias</mat-card-title></mat-card-header>
           <mat-card-content>
-            @if (puedeEditar()) {
+            @if (puedeEditar() && !p.dadoDeBaja) {
               <form [formGroup]="formulario" (ngSubmit)="guardar()">
                 <div class="fila">
                   <mat-form-field appearance="outline">
@@ -324,12 +365,14 @@ import { SuspenderPlanDialogo, SuspenderPlanDatos } from '../../plan/suspender-p
                 </ul>
               }
 
-              <div class="acciones">
-                <button mat-flat-button type="button" (click)="nuevoPlan(p)">
-                  <mat-icon>assignment_add</mat-icon>
-                  Nuevo plan
-                </button>
-              </div>
+              @if (!p.dadoDeBaja) {
+                <div class="acciones">
+                  <button mat-flat-button type="button" (click)="nuevoPlan(p)">
+                    <mat-icon>assignment_add</mat-icon>
+                    Nuevo plan
+                  </button>
+                </div>
+              }
             </mat-card-content>
           </mat-card>
         }
@@ -562,12 +605,22 @@ import { SuspenderPlanDialogo, SuspenderPlanDatos } from '../../plan/suspender-p
     .error {
       color: var(--danger-ink);
     }
+    .acciones-baja {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-2);
+      margin-bottom: var(--space-4);
+    }
+    .peligro {
+      --mat-button-text-label-text-color: var(--danger-ink);
+    }
   `,
 })
 export class PacienteFicha {
   private readonly fb = inject(FormBuilder);
   private readonly servicio = inject(PacienteService);
   private readonly ruta = inject(ActivatedRoute);
+  private readonly router = inject(Router);
   private readonly auth = inject(AuthService);
   private readonly snackBar = inject(MatSnackBar);
   private readonly planService = inject(PlanService);
@@ -627,6 +680,80 @@ export class PacienteFicha {
 
   protected puedeReservar(): boolean {
     return this.puedeEditar();
+  }
+
+  protected esAdministrador(): boolean {
+    return this.auth.rol() === 'ADMINISTRADOR';
+  }
+
+  private nombreDe(p: PacienteDetalle): string {
+    return `${p.apellidos ?? ''}, ${p.nombres ?? ''}`.trim();
+  }
+
+  protected darDeBaja(p: PacienteDetalle): void {
+    const datos: BajaPacienteDatos = {
+      fichaId: p.id,
+      esElTitular: false,
+      nombre: this.nombreDe(p),
+    };
+    this.dialogo
+      .open(BajaPacienteDialogo, { data: datos })
+      .afterClosed()
+      .subscribe((dadoDeBaja: boolean | undefined) => {
+        if (!dadoDeBaja) {
+          return;
+        }
+        this.snackBar.open('Paciente dado de baja.', 'Cerrar', { duration: 6000 });
+        this.cargar();
+        this.cargarPlanes();
+      });
+  }
+
+  protected reactivar(p: PacienteDetalle): void {
+    const datos: ConfirmarDatos = {
+      titulo: 'Reactivar al paciente',
+      mensaje: `${this.nombreDe(p)} volverá al padrón y podrá iniciar sesión si tiene cuenta. Sus citas canceladas y sus planes suspendidos no se recuperan.`,
+      confirmar: 'Reactivar',
+    };
+    this.confirmarYHacer(datos, () =>
+      this.servicio.reactivar(p.id).subscribe({
+        next: () => {
+          this.snackBar.open('Paciente reactivado.', 'Cerrar', { duration: 6000 });
+          this.cargar();
+        },
+        error: (err: unknown) => this.error.set(mensajeDeError(err)),
+      }),
+    );
+  }
+
+  protected eliminar(p: PacienteDetalle): void {
+    const datos: ConfirmarDatos = {
+      titulo: 'Eliminar definitivamente',
+      mensaje: `Se borrarán la ficha de ${this.nombreDe(p)}, su consentimiento y su cuenta, si la tiene. Esta acción no se puede deshacer.`,
+      confirmar: 'Eliminar',
+      destructivo: true,
+      icono: 'delete_forever',
+    };
+    this.confirmarYHacer(datos, () =>
+      this.servicio.eliminar(p.id).subscribe({
+        next: () => {
+          this.snackBar.open('Paciente eliminado.', 'Cerrar', { duration: 6000 });
+          void this.router.navigate(['/pacientes']);
+        },
+        error: (err: unknown) => this.error.set(mensajeDeError(err)),
+      }),
+    );
+  }
+
+  private confirmarYHacer(datos: ConfirmarDatos, accion: () => void): void {
+    this.dialogo
+      .open(ConfirmarDialogo, { data: datos })
+      .afterClosed()
+      .subscribe((confirmado: boolean | undefined) => {
+        if (confirmado) {
+          accion();
+        }
+      });
   }
 
   protected etiquetaSesion(estado: Plan['sesiones'][number]['estado']): string {

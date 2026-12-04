@@ -61,6 +61,28 @@ describe('PacienteService', () => {
     expect(req.request.params.has('q')).toBe(false);
   });
 
+  it('la baja es un PATCH con motivo y contrasena', () => {
+    servicio.darDeBaja('fic-1', { motivo: 'Me mudo', contrasena: 'clave' }).subscribe();
+
+    const req = httpMock.expectOne(`${PACIENTES}/fic-1/baja`);
+    expect(req.request.method).toBe('PATCH');
+    expect(req.request.body).toEqual({ motivo: 'Me mudo', contrasena: 'clave' });
+  });
+
+  it('reactivar es un PATCH sin cuerpo', () => {
+    servicio.reactivar('fic-1').subscribe();
+
+    const req = httpMock.expectOne(`${PACIENTES}/fic-1/reactivar`);
+    expect(req.request.method).toBe('PATCH');
+    expect(req.request.body).toBeNull();
+  });
+
+  it('eliminar es un DELETE', () => {
+    servicio.eliminar('fic-1').subscribe();
+
+    expect(httpMock.expectOne(`${PACIENTES}/fic-1`).request.method).toBe('DELETE');
+  });
+
   it('HU-13: la correccion de la ficha es un PUT sin documento', () => {
     servicio
       .actualizar('fic-1', { nombres: 'Rosa', apellidos: 'Huaman', alergias: 'Penicilina' })

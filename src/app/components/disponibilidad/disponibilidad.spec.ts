@@ -103,6 +103,7 @@ const PACIENTE: Paciente = {
   apellidos: 'Ramos',
   telefono: null,
   tieneCuenta: false,
+  dadoDeBaja: false,
 };
 
 function hoyMas(dias: number): Date {

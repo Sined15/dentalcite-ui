@@ -44,6 +44,17 @@ const DETALLE: PacienteDetalle = {
   tieneCuenta: true,
   alergias: 'Penicilina',
   citas: [cita('c2', '2099-01-15', 'CONFIRMADA'), cita('c1', '2020-01-15', 'ATENDIDA')],
+  dadoDeBaja: false,
+  dadoDeBajaEn: null,
+  motivoBaja: null,
+  eliminable: false,
+};
+
+const DE_BAJA: PacienteDetalle = {
+  ...DETALLE,
+  dadoDeBaja: true,
+  dadoDeBajaEn: '2026-11-07T15:00:00Z',
+  motivoBaja: 'Se muda de ciudad',
 };
 
 function tokenCon(payload: Record<string, unknown>): string {
@@ -168,6 +179,57 @@ describe('PacienteFicha', () => {
   });
 
   afterEach(() => localStorage.clear());
+
+  function textoDeLaFicha(): string {
+    fixture.detectChanges();
+    return (fixture.nativeElement as HTMLElement).textContent ?? '';
+  }
+
+  it('al administrador le ofrece dar de baja una ficha activa', async () => {
+    montar('ADMINISTRADOR');
+    httpMock.expectOne(URL).flush(DETALLE);
+    httpMock.expectOne((r) => r.url === URL_PLANES).flush([]);
+    await fixture.whenStable();
+
+    const texto = textoDeLaFicha();
+    expect(texto).toContain('Dar de baja');
+    expect(texto).not.toContain('Reactivar');
+    expect(texto).not.toContain('Eliminar definitivamente');
+  });
+
+  it('solo ofrece eliminar cuando el servidor dice que se puede', async () => {
+    montar('ADMINISTRADOR');
+    httpMock.expectOne(URL).flush({ ...DETALLE, citas: [], eliminable: true });
+    httpMock.expectOne((r) => r.url === URL_PLANES).flush([]);
+    await fixture.whenStable();
+
+    expect(textoDeLaFicha()).toContain('Eliminar definitivamente');
+  });
+
+  it('dada de baja, avisa con su motivo, ofrece reactivar y retira reservar y el plan nuevo', async () => {
+    montar('ADMINISTRADOR');
+    httpMock.expectOne(URL).flush(DE_BAJA);
+    httpMock.expectOne((r) => r.url === URL_PLANES).flush([]);
+    await fixture.whenStable();
+
+    const texto = textoDeLaFicha();
+    expect(texto).toContain('Paciente dado de baja');
+    expect(texto).toContain('Se muda de ciudad');
+    expect(texto).toContain('Reactivar');
+    expect(texto).not.toContain('Reservar cita');
+    expect(texto).not.toContain('Nuevo plan');
+    expect(texto).not.toContain('Guardar cambios');
+  });
+
+  it('a recepcion no le ofrece ni dar de baja ni reactivar', async () => {
+    montar('RECEPCIONISTA');
+    httpMock.expectOne(URL).flush(DETALLE);
+    await fixture.whenStable();
+
+    const texto = textoDeLaFicha();
+    expect(texto).not.toContain('Dar de baja');
+    expect(texto).not.toContain('Reactivar');
+  });
 
   it('reparte las citas en futuras y pasadas', () => {
     montar('RECEPCIONISTA');

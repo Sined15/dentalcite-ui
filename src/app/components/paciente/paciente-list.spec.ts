@@ -21,6 +21,7 @@ function paciente(i: number): Paciente {
     apellidos: `Apellido ${i}`,
     telefono: null,
     tieneCuenta: false,
+    dadoDeBaja: false,
   };
 }
 
@@ -75,6 +76,21 @@ describe('PacienteList', () => {
     req.flush(pagina(0, 20, 45));
 
     httpMock.verify();
+  });
+
+  it('por defecto no pide las bajas, y al marcar la casilla si, desde la primera pagina', () => {
+    const inicial = httpMock.expectOne((r) => r.url === PACIENTES);
+    expect(inicial.request.params.has('incluirBajas')).toBe(false);
+    inicial.flush(pagina(0, 20, 45));
+
+    (componente as unknown as {
+      formulario: { controls: { incluirBajas: { setValue: (v: boolean) => void } } };
+    }).formulario.controls.incluirBajas.setValue(true);
+
+    const conBajas = httpMock.expectOne((r) => r.url === PACIENTES);
+    expect(conBajas.request.params.get('incluirBajas')).toBe('true');
+    expect(conBajas.request.params.get('page')).toBe('0');
+    conBajas.flush(pagina(0, 20, 45));
   });
 
   it('al cambiar de pagina pide esa pagina al servidor', () => {

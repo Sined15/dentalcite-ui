@@ -1,6 +1,7 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
+import { MatDialog } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
 import { MatProgressBarModule } from '@angular/material/progress-bar';
 import { RouterLink } from '@angular/router';
@@ -8,6 +9,7 @@ import { AuthService } from '../../core/auth/auth.service';
 import { mensajeDeError } from '../../core/http/api-error';
 import { Rol, Usuario } from '../../models';
 import { UsuarioService } from '../../services/usuario.service';
+import { BajaPacienteDatos, BajaPacienteDialogo } from '../paciente/baja-paciente-dialogo';
 
 const ETIQUETA_ROL: Record<Rol, string> = {
   ADMINISTRADOR: 'Administración',
@@ -78,6 +80,24 @@ const ETIQUETA_ROL: Record<Rol, string> = {
           </button>
         </mat-card-actions>
       </mat-card>
+
+      @if (u.fichaId && u.rol === 'PACIENTE') {
+        <mat-card appearance="outlined" class="seguridad">
+          <mat-card-content>
+            <h2>Dar de baja mi cuenta</h2>
+            <p>
+              Se cancelarán tus citas pendientes y no podrás volver a entrar. Tu historia clínica se
+              conserva.
+            </p>
+          </mat-card-content>
+          <mat-card-actions>
+            <button mat-button type="button" class="salir" (click)="darDeBaja(u.fichaId)">
+              <mat-icon aria-hidden="true">person_off</mat-icon>
+              Dar de baja mi cuenta
+            </button>
+          </mat-card-actions>
+        </mat-card>
+      }
     }
   `,
   styles: `
@@ -170,6 +190,7 @@ const ETIQUETA_ROL: Record<Rol, string> = {
 export class Perfil {
   private readonly usuarios = inject(UsuarioService);
   private readonly auth = inject(AuthService);
+  private readonly dialogo = inject(MatDialog);
 
   protected readonly usuario = signal<Usuario | null>(null);
   protected readonly cargando = signal(true);
@@ -187,6 +208,18 @@ export class Perfil {
 
   protected cerrarSesion(): void {
     this.auth.logout();
+  }
+
+  protected darDeBaja(fichaId: string): void {
+    const datos: BajaPacienteDatos = { fichaId, esElTitular: true };
+    this.dialogo
+      .open(BajaPacienteDialogo, { data: datos })
+      .afterClosed()
+      .subscribe((dadoDeBaja: boolean | undefined) => {
+        if (dadoDeBaja) {
+          this.auth.logout();
+        }
+      });
   }
 
   constructor() {

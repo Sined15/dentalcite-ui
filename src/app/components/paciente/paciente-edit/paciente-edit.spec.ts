@@ -19,6 +19,7 @@ const REGISTRADO: Paciente = {
   apellidos: 'Huaman',
   telefono: '987654321',
   tieneCuenta: false,
+  dadoDeBaja: false,
 };
 
 interface Interno {

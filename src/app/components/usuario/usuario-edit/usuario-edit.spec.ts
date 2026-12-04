@@ -23,6 +23,7 @@ const ROSA: Paciente = {
   apellidos: 'Delgado',
   telefono: '987654321',
   tieneCuenta: false,
+  dadoDeBaja: false,
 };
 
 function pagina(content: Paciente[]): PageResponse<Paciente> {
